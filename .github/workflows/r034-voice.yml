@@ -1,0 +1,66 @@
+name: R034 voice-first script experiment
+on:
+  push:
+    branches: [research/voice-first-r034]
+    paths: [.github/workflows/r034-voice.yml]
+permissions:
+  contents: read
+jobs:
+  voice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: bash tools/voicevox/start.sh
+      - name: Voice-first timing and raw performances
+        run: |
+          mkdir -p out
+          python - <<'PY'
+          import json,urllib.request as u,urllib.parse as p,wave,io,pathlib,math
+          A='http://127.0.0.1:50021'
+          O=pathlib.Path('out')
+          scripts=json.loads('''{"original":[["man","初めてです。",0.12],["woman","少々お待ちください。",0.25],["woman","初めましてー。",0.12],["man","え、今日その髪型なの？",0.12],["woman","初めてですよね？",0.35]],"revision":[["man","初めまして、佐藤です。",0.1],["woman","佐藤は昨日使った。",0.12],["man","じゃ、鈴木。",0.08],["woman","一昨日。",0.12],["man","もういい。本名は田中です。",0.3],["woman","初めまして、田中様！",0.65]]}''')
+          speakers=json.load(u.urlopen(A+'/speakers'))
+          def choose(name,styles):
+              for style in styles:
+                  for person in speakers:
+                      if person['name']==name:
+                          for s in person['styles']:
+                              if s['name']==style:return s['id']
+              raise RuntimeError(name)
+          roles={'man':choose('青山龍星',['ノーマル','しっとり']),'woman':choose('春日部つむぎ',['ノーマル'])}
+          report={}
+          sr=48000
+          for key,lines in scripts.items():
+              cursor=0; audio=[]; timing=[]
+              for i,(role,txt,pause) in enumerate(lines):
+                  sid=roles[role]
+                  query=json.load(u.urlopen(u.Request(A+'/audio_query?'+p.urlencode({'speaker':sid,'text':txt}),method='POST')))
+                  # Identical natural speed, no atempo, no truncation; edit around the recorded length.
+                  query.update(speedScale=1.05,pitchScale=0,intonationScale=0.86 if role=='woman' and i!=len(lines)-1 else 1.08,volumeScale=1.0,prePhonemeLength=.03,postPhonemeLength=.04,outputSamplingRate=sr,outputStereo=False)
+                  raw=u.urlopen(u.Request(A+'/synthesis?'+p.urlencode({'speaker':sid}),data=json.dumps(query).encode(),headers={'Content-Type':'application/json'})).read()
+                  with wave.open(io.BytesIO(raw)) as f:
+                      assert f.getframerate()==sr and f.getnchannels()==1 and f.getsampwidth()==2
+                      n=f.getnframes(); samples=f.readframes(n)
+                  assert n>sr*.1
+                  # Frame-align the dialogue starts, preserving actual samples.
+                  start=cursor/sr;end=(cursor+n)/sr
+                  audio.append(samples)
+                  cursor+=n
+                  target=math.ceil((cursor+round(pause*sr))/(sr/30))*(sr//30)
+                  audio.append(bytes((target-cursor)*2));cursor=target
+                  timing.append({'role':role,'text':txt,'start':start,'end':end,'duration':n/sr,'pause':pause,'speedScale':1.05,'atempo':1.0,'kana':query.get('kana')})
+                  (O/f'{key}-{i}.wav').write_bytes(raw)
+              with wave.open(str(O/f'{key}.wav'),'wb') as w:w.setnchannels(1);w.setsampwidth(2);w.setframerate(sr);w.writeframes(b''.join(audio))
+              report[key]={'duration':cursor/sr,'frames':cursor//(sr//30),'lines':timing}
+          report['roles']=roles
+          (O/'report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
+          print('R034_VOICE_REPORT',json.dumps(report,ensure_ascii=False))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r034-voice-first
+          path: out/
