@@ -120,12 +120,17 @@ def fetch(svc, no):
     start, end = d0.isoformat(), (d0 + datetime.timedelta(days=2)).isoformat()
     vid = meta["youtube_id"]
     r = query(svc, vid, start, end, "views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,subscribersGained")
-    row = (r.get("rows") or [[0, 0, 0, 0, 0]])[0]
-    views, minutes, avg_sec, avg_pct, subs = row
+    rows = r.get("rows")
+    if not rows or len(rows[0]) != 5 or any(v is None for v in rows[0]):
+        print(f"#{no}: Analytics 未取得（行なし・欠測）。0として保存せず次回再試行")
+        return False
+    views, minutes, avg_sec, avg_pct, subs = rows[0]
     feed = None
     try:
         t = query(svc, vid, start, end, "views", dimensions="insightTrafficSourceType")
-        feed = sum(v for k, v in (t.get("rows") or []) if k == "SHORTS")
+        traffic_rows = t.get("rows")
+        if traffic_rows:
+            feed = sum(v for k, v in traffic_rows if k == "SHORTS")
     except Exception as e:  # 流入元が取れなくても、他の数字は記録する
         print(f"流入元は取れなかった（{e}）")
     rec = {"window": WINDOW, "views": int(views), "hours": round(minutes / 60, 3), "avg_sec": round(avg_sec, 1),
@@ -138,6 +143,7 @@ def fetch(svc, no):
     data = [m for m in data if m.get("window") != WINDOW] + [rec]  # 同じ窓は上書き（再取得で値が確定していくため）
     f.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n")
     print(f"#{no}: {rec}")
+    return True
 
 
 def main():
