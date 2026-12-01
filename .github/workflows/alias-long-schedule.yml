@@ -1,0 +1,95 @@
+name: Episode 015 native YouTube scheduled publication
+on:
+  push:
+    branches: [production/alias-master-long-20261202]
+    paths: [.github/workflows/alias-long-schedule.yml]
+permissions:
+  contents: read
+concurrency:
+  group: fuzoku-episode-015-native-schedule
+  cancel-in-progress: false
+jobs:
+  upload:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q google-api-python-client google-auth
+      - name: Verify exact master and reserve on YouTube
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          GOOGLE_CLIENT_JSON: ${{ secrets.GOOGLE_CLIENT_JSON }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+        run: |
+          mkdir -p out
+          python - <<'PY'
+          import sys, pathlib, hashlib, json, datetime as dt
+          sys.path.insert(0,'tools')
+          import drive as gd, youtube as y
+          from googleapiclient.http import MediaIoBaseDownload, MediaFileUpload
+          from google.oauth2.credentials import Credentials
+          from googleapiclient.discovery import build
+          out=pathlib.Path('out')
+          src=out/'015-alias-master-long.mp4'
+          d=gd.drive()
+          with src.open('wb') as f:
+              dl=MediaIoBaseDownload(f,d.files().get_media(fileId='1TmJZhKiGn7pdXxFGn0_YjXWxzic-YO1O',supportsAllDrives=True))
+              while not dl.next_chunk()[1]: pass
+          digest=hashlib.sha256(src.read_bytes()).hexdigest()
+          assert src.stat().st_size==79894480 and digest=='9b2954bf293d5f854595de4a5bf8b9bb602248c913cb29bdf750edca8b3ab547', 'master mismatch'
+          cid,sec=y.client_creds()
+          cred=Credentials(None,refresh_token=y.refresh_token(),token_uri='https://oauth2.googleapis.com/token',client_id=cid,client_secret=sec)
+          yt=build('youtube','v3',credentials=cred,cache_discovery=False)
+          channels=yt.channels().list(part='snippet,contentDetails',mine=True).execute()['items']
+          ch=next(c for c in channels if c['id']=='UClSGd3BMrlJXdJn5zlyVNOQ')
+          assert ch['snippet']['title']=='そうだ、風俗行こう。'
+          pl=ch['contentDetails']['relatedPlaylists']['uploads']
+          ids=[]; token=None
+          for _ in range(3):
+              page=yt.playlistItems().list(part='contentDetails',playlistId=pl,maxResults=50,pageToken=token).execute()
+              ids.extend(x['contentDetails']['videoId'] for x in page.get('items',[]))
+              token=page.get('nextPageToken')
+              if not token: break
+          videos=[]
+          for i in range(0,len(ids),50):
+              videos.extend(yt.videos().list(part='snippet,status',id=','.join(ids[i:i+50])).execute().get('items',[]))
+          title='毎回偽名で来る常連客'
+          description='毎回違う名前で現れる常連客と、全部覚えている受付。\n架空のアニメコントです。\n風俗マスター #015\n音声：VOICEVOX:青山龍星、VOICEVOX:春日部つむぎ\n\n#コント #アニメ #Shorts'
+          marker='風俗マスター #015'
+          publish_at='2026-12-01T22:00:00Z'
+          target=dt.datetime.fromisoformat(publish_at.replace('Z','+00:00'))
+          now=dt.datetime.now(dt.timezone.utc)
+          assert target>now+dt.timedelta(minutes=15),'reservation time too close or past'
+          def parse(v):
+              return dt.datetime.fromisoformat(v.replace('Z','+00:00')) if v else None
+          existing=[v for v in videos if v['snippet']['title']==title or marker in v['snippet'].get('description','')]
+          assert len(existing)<=1,'possible duplicate episode'
+          if existing:
+              vid=existing[0]['id']
+              assert existing[0]['snippet']['title']==title and marker in existing[0]['snippet'].get('description','') and existing[0]['status']['privacyStatus']=='private' and parse(existing[0]['status'].get('publishAt'))==target, 'existing upload requires manual review; no duplicate upload'
+          else:
+              assert not any(parse(v['status'].get('publishAt'))==target for v in videos), 'reservation slot occupied'
+              body={'snippet':{'title':title,'description':description,'tags':['コント','アニメ','Shorts'],'categoryId':'1','defaultLanguage':'ja'},'status':{'privacyStatus':'private','publishAt':publish_at,'selfDeclaredMadeForKids':False,'containsSyntheticMedia':True}}
+              req=yt.videos().insert(part='snippet,status',body=body,media_body=MediaFileUpload(str(src),mimetype='video/mp4',resumable=True,chunksize=8<<20))
+              response=None
+              while response is None:
+                  progress,response=req.next_chunk(num_retries=2)
+                  if progress: print('upload',int(progress.progress()*100),flush=True)
+              vid=response['id']
+              print('UPLOADED_VIDEO_ID',vid,flush=True)
+          verify=yt.videos().list(part='snippet,status,processingDetails',id=vid).execute()['items'][0]
+          assert verify['snippet']['channelId']==ch['id']
+          assert verify['status']['privacyStatus']=='private' and parse(verify['status'].get('publishAt'))==target, 'native schedule verification failed'
+          receipt={'episode':'015','videoId':vid,'channelId':ch['id'],'channelTitle':ch['snippet']['title'],'title':verify['snippet']['title'],'privacyStatus':verify['status']['privacyStatus'],'publishAt':verify['status']['publishAt'],'uploadStatus':verify['status'].get('uploadStatus'),'processingStatus':verify.get('processingDetails',{}).get('processingStatus'),'sha256':digest,'size':src.stat().st_size}
+          (out/'schedule-receipt.json').write_text(json.dumps(receipt,ensure_ascii=False,indent=2))
+          print('NATIVE_SCHEDULE_VERIFIED',json.dumps(receipt,ensure_ascii=False),flush=True)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: episode-015-schedule-receipt
+          path: out/schedule-receipt.json
