@@ -1,0 +1,151 @@
+name: Approved training master voice and publish
+on:
+  push:
+    branches: [production/training-master-voice-20261202]
+    paths: [.github/workflows/training-master-voice-20261202.yml]
+permissions:
+  contents: read
+concurrency:
+  group: training-master-voice-20261202
+  cancel-in-progress: false
+jobs:
+  produce:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          pip install -q numpy google-api-python-client google-auth
+      - name: Fetch approved original
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          mkdir -p out productions/training-master-20261202
+          python - <<'PY'
+          import sys, pathlib, hashlib
+          from googleapiclient.http import MediaIoBaseDownload
+          sys.path.insert(0, 'tools')
+          import drive
+          d=drive.drive()
+          with open('out/approved.mp4','wb') as f:
+              dl=MediaIoBaseDownload(f,d.files().get_media(fileId='1jL6sQCRp22r88Lf4PAEoCecqqeLYeg33',supportsAllDrives=True))
+              while not dl.next_chunk()[1]: pass
+          assert hashlib.sha256(pathlib.Path('out/approved.mp4').read_bytes()).hexdigest()=='04a97cef5c3ccf452089b494d4ab01be59e3f4901a86e8eef9eb8f832edfc91c', 'Approved video hash mismatch'
+          PY
+      - name: Start VOICEVOX
+        run: bash tools/voicevox/start.sh
+      - name: Synthesize, align, mix and verify
+        run: |
+          python - <<'PY'
+          import urllib.request as u, urllib.parse as p, json, pathlib, subprocess as sp, wave, numpy as np
+          from io import BytesIO
+          O=pathlib.Path('out')
+          A='http://127.0.0.1:50021'
+          speakers=json.load(u.urlopen(A+'/speakers'))
+          def speaker(name,style):
+              return next(st['id'] for s in speakers if s['name']==name for st in s['styles'] if st['name']==style)
+          roles={'man':speaker('青山龍星','しっとり'),'rook':speaker('春日部つむぎ','ノーマル'),'sen':speaker('四国めたん','ノーマル')}
+          print('VOICEVOX roles:',roles)
+          shots=[
+              (3,'rook',['先生、','次は何を？']),
+              (3,'man',[None,'予約の田中です']),
+              (3,'rook',['すみません、','今日が初日で…']),
+              (3,'man',['ロッカーの鍵、','そこじゃない']),
+              (3,'man',['裏に予備が','ある']),
+              (3,'man',['タオルは','下から取る']),
+              (3,'man',['その内線、','強く押すと','2回鳴る']),
+              (2.5,'rook',['なるほど……！']),
+              (3,'sen',['あ、田中さん！']),
+              (3,'sen',['この子、','お願いね']),
+              (3.5,'man',['じゃ、最初から','やってみよう']),
+              (3,'rook',['できました！']),
+              (3,'sen',['はい、60分','終了でーす']),
+              (3,'man',['えっ、俺が','払うんですか？']),
+              (3.5,'sen',['田中さん、','お客さんですから']),
+              (3,'rook',['来週も先生を','指名します！']),
+              (3.5,'man',['指名するの、','俺だよ！！'])
+          ]
+          sr=48000
+          total=sum(x[0] for x in shots)
+          assert total==52
+          voice=np.zeros(round(total*sr),dtype=np.float32)
+          spans=[]
+          t=0
+          for j,(duration,role,chunks) in enumerate(shots):
+              slot=duration/len(chunks)
+              for k,txt in enumerate(chunks):
+                  if txt is None: continue
+                  sid=roles[role]
+                  query=json.load(u.urlopen(u.Request(A+'/audio_query?'+p.urlencode({'speaker':sid,'text':txt}),method='POST')))
+                  query.update(speedScale=1.12,pitchScale=0.0,intonationScale=1.1,volumeScale=1.0,prePhonemeLength=.03,postPhonemeLength=.04,outputSamplingRate=sr,outputStereo=False)
+                  raw=u.urlopen(u.Request(A+'/synthesis?'+p.urlencode({'speaker':sid}),data=json.dumps(query).encode(),headers={'Content-Type':'application/json'})).read()
+                  file=O/f'vo-{j:02d}-{k}.wav'
+                  file.write_bytes(raw)
+                  with wave.open(BytesIO(raw)) as w: length=w.getnframes()/w.getframerate()
+                  factor=max(1,length/(slot-.11))
+                  assert factor<=1.65,(txt,length,slot)
+                  audio=sp.check_output(['ffmpeg','-v','error','-i',str(file),'-af',f'atempo={factor:.6f},highpass=f=90,equalizer=f=300:t=q:w=1:g=-2','-ac','1','-ar',str(sr),'-f','f32le','-'])
+                  samples=np.frombuffer(audio,dtype=np.float32).copy()
+                  assert len(samples)>sr*.1 and np.max(np.abs(samples))>.005,txt
+                  nmax=round((slot-.06)*sr)
+                  assert len(samples)<=nmax+sr*.035,(txt,len(samples),nmax)
+                  samples=samples[:nmax]
+                  fade=min(240,len(samples)//3)
+                  samples[-fade:]*=np.linspace(1,0,fade)
+                  start=round((t+k*slot+.045)*sr)
+                  voice[start:start+len(samples)]+=samples
+                  spans.append({'shot':j,'role':role,'text':txt,'kana':query.get('kana'),'start':start/sr,'end':(start+len(samples))/sr,'slot':slot,'tempo':factor})
+              t+=duration
+          assert len(spans)==30 or len(spans)==31 or len(spans)==32,len(spans)
+          with wave.open(str(O/'voice.wav'),'wb') as w:
+              w.setnchannels(1);w.setsampwidth(2);w.setframerate(sr);w.writeframes((voice.clip(-1,1)*32767).astype('<i2').tobytes())
+          # Keep approved pixels unchanged. Lower existing music and effects under dialogue.
+          dest=O/'training-master-20261202-comedy.mp4'
+          sp.run(['ffmpeg','-v','error','-y','-i',str(O/'approved.mp4'),'-i',str(O/'voice.wav'),'-filter_complex','[0:a]volume=0.28[bg];[1:a]acompressor=threshold=-21dB:ratio=2.5:attack=5:release=80:makeup=2[vo];[bg][vo]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.94[a]','-map','0:v','-map','[a]','-c:v','copy','-c:a','aac','-b:a','192k','-movflags','+faststart',str(dest)],check=True)
+          def probe(path):
+              return json.loads(sp.check_output(['ffprobe','-v','error','-show_streams','-show_format','-of','json',str(path)]))
+          v=probe(dest)
+          v0=next(x for x in v['streams'] if x['codec_type']=='video')
+          assert v0['width']==1080 and v0['height']==1920 and v0['avg_frame_rate']=='30/1' and int(v0['nb_frames'])==1560
+          assert abs(float(v['format']['duration'])-52)<.1
+          def video_hash(path):
+              return sp.check_output(['ffmpeg','-v','error','-i',str(path),'-map','0:v','-c','copy','-f','hash','-hash','sha256','-']).decode().strip()
+          assert video_hash(dest)==video_hash(O/'approved.mp4')
+          sp.run(['ffmpeg','-v','error','-xerror','-i',str(dest),'-f','null','-'],check=True)
+          (O/'voice-report.json').write_text(json.dumps({'voices':roles,'duration':total,'spans':spans,'video_stream_sha':video_hash(dest)},ensure_ascii=False,indent=2))
+          meta={'no':'training-master-20261202','slug':'comedy','status':'rendered'}
+          pathlib.Path('productions/training-master-20261202/episode.json').write_text(json.dumps(meta))
+          side={'title':'客なのに新人研修を任された男','description':'創作コント。登場人物・店舗は架空です。\n音声：VOICEVOX 青山龍星・春日部つむぎ・四国めたん','hashtags':'#コント #アニメ #ショート','aiLabel':True}
+          (O/'training-master-20261202-comedy.json').write_text(json.dumps(side,ensure_ascii=False))
+          print('VOICE_QA_PASS',len(spans),total,video_hash(dest))
+          PY
+      - name: Preserve finished master
+        uses: actions/upload-artifact@v4
+        with:
+          name: training-master-voiced
+          path: |
+            out/training-master-20261202-comedy.mp4
+            out/training-master-20261202-comedy.json
+            out/voice-report.json
+      - name: Publish exactly once via existing concept
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_CLIENT_JSON: ${{ secrets.GOOGLE_CLIENT_JSON }}
+        run: |
+          python -c "import json; assert json.load(open('publish.json'))['concept']=='ちんすけ'"
+          python tools/youtube.py productions/training-master-20261202
+      - name: Preserve publication receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: training-master-publication-receipt
+          path: productions/training-master-20261202/episode.json
