@@ -8,14 +8,14 @@
 
 ## 現行カラーセルアニメのSkill連携（2026-12-02）
 
-新規の風俗マスター制作では [docs/cel-production.md](docs/cel-production.md) の標準路線と #015 の実物・制作ソースを起点とする。旧路線は以下の履歴として維持する。Pack単独では video-production / code-cel-animation / humor-craft が依存先に含まれないことを実行時resolverで確認済み。正式なPack版を変更せず、次のプロジェクト起動手順で不足を補う。
+新規の風俗マスター制作では [docs/cel-production.md](docs/cel-production.md) の標準路線と #015 の実物・制作ソースを起点とする。My Portalの動画制作 Intelligence Pack は道場リリース版を `cognitive_bundle_resolve` で解決する。版番号の固定は禁止。
 
-1. 依頼の範囲・約1分の正規版か研究試作か・承認範囲を確定。既存の `video-production-intelligence` の必要な工程を `cognitive_bundle_resolve` で解決。市場探索・分析・企画・台本・制作・審査・実績分析は必要工程のみ選ぶ。
-2. 新規制作・台本改善では `chat_skill_get({id:"video-production",mode:"execution"})` と、コントの場合 `chat_skill_get({id:"humor-craft",mode:"execution",intent:"humor_ideation",includeRelations:true})` を取得する。Creative Thinking は既に解決済みなら同一実行版を再利用。台本を固定した技術補正ではユーモアや市場調査を無条件に再実行しない。
-3. コードセルアニメを制作するときは `chat_skill_get({id:"code-cel-animation",mode:"execution"})` を取得し、採用原本 Pig War と #015 の保存済みコード・実音声・完成映像を参照する。本文の親Skillへの参照は、既に取得済みなら再ロードしない。取得不能なら不足を明記し、適用済みとは扱わない。
-4. 最新版番号の固定や未承認の道場版の強制使用は禁止。実際に取得できたSkill ID・実行revision・取得状態と、使用した研究/本人評価の参照を制作台帳へ記録する。Skillの単なる取得と作品への実際の適用、本人の評価、市場成果を区別する。
+- 新規のコント制作: 7工程のうち依頼に必要な工程に加え、台本には `episode-script` + `comedy-script`、コード描画には `audiovisual-production` + `code-cel-production` を選択。video-production、creative-thinking、humor-craft、code-cel-animation の現行実行版が必要工程の依存として読み込まれる。
+- 承認済み台本のコードセル技術補正: `audiovisual-production` + `code-cel-production`（必要なら審査）のみ。新規発想・ユーモア・市場調査を再実行しない。
+- 取得済みのSkill本文を重複取得しない。必要な依存が解決できない場合のみ `chat_skill_get` の実行モードで補い、取得不能・未適用を明示する。未承認の道場版を強制使用しない。実際に使用したSkill ID・実行revision、研究・採用原本を台帳へ記録する。
+- 技術検査、本人評価、市場実績、公開承認は分離する。
 
-この手順は当該プロジェクトの起動時の補助経路であり、Packの正式依存関係・道場合格条件・公開権限を変更しない。今後Pack側の連携を改修する場合は同一条件の実行bundleと技術補正のみの対照を検証し、必要なSkillだけが読み込まれることを確認する。
+2026-12-02、Pack v3の正式リリース後の実Resolverで、新規コント+セル・固定台本セル補正・一般台本・実写技術補正・実績改善の5ケースすべてを検証済み。専門分岐は7工程の追加段階ではない。既存の評価・権限契約は維持する。
 
 ## 台本の作り方
 
