@@ -1,0 +1,46 @@
+{
+  "no": "015",
+  "total": 10.5,
+  "fps": 30,
+  "frames": 315,
+  "shots": [],
+  "voice_lines": [
+    {
+      "role": "man",
+      "text": "初めまして、佐藤です。",
+      "start": 0,
+      "end": 1.8133333333333332
+    },
+    {
+      "role": "woman",
+      "text": "佐藤は昨日使った。",
+      "start": 1.9333333333333333,
+      "end": 3.3413333333333335
+    },
+    {
+      "role": "man",
+      "text": "じゃ、鈴木。",
+      "start": 3.466666666666667,
+      "end": 4.629333333333333
+    },
+    {
+      "role": "woman",
+      "text": "一昨日。",
+      "start": 4.733333333333333,
+      "end": 5.309333333333333
+    },
+    {
+      "role": "man",
+      "text": "もういい。本名は田中です。",
+      "start": 5.433333333333334,
+      "end": 7.62
+    },
+    {
+      "role": "woman",
+      "text": "初めまして、田中様！",
+      "start": 7.933333333333334,
+      "end": 9.821333333333333
+    }
+  ],
+  "note": "External code cel. Voice timings are actual measured durations; shot list is omitted rather than fabricated."
+}

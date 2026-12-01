@@ -1,0 +1,37 @@
+{
+  "no": "015",
+  "slug": "alias-master",
+  "title": "毎回偽名で来る常連客",
+  "status": "ready_for_queue",
+  "production_kind": "external_code_cel",
+  "variant": {
+    "experiment": "CEL-VOICE-FIRST",
+    "opening": "direct",
+    "target_seconds": "10.5"
+  },
+  "user_approval": {
+    "date": "2026-12-02",
+    "words": "いいじゃん。その台本で正規版作って予約投稿して",
+    "scope": "script acceptance and scheduled publication; not a market-success rating"
+  },
+  "source": {
+    "research": "R-034",
+    "library_master": "libfile_c2ccae09897c8191a3ebec6d9a99c381",
+    "source_archive": "libfile_30fe6daf61dc8191ae3cd449facd2813",
+    "voice_run": "https://github.com/nomuonji/fuzoku/actions/runs/46702645801",
+    "video_stream_sha256": "705ef9928c70356b935c405777eb89b0074787593efcac42559cd9a30d8b0372",
+    "production_sha256": "7d6949bf6983061c0f01713da87b74fbe59b2563f6a3cb13bfaf04c05d701074",
+    "integrated_lufs": -15.17,
+    "true_peak_dbtp": -1.62
+  },
+  "youtube": {
+    "title": "毎回偽名で来る常連客",
+    "description": "毎回違う名前で現れる常連客と、全部覚えている受付。\n架空のアニメコントです。\n音声：VOICEVOX:青山龍星、VOICEVOX:春日部つむぎ",
+    "hashtags": [
+      "#コント",
+      "#アニメ",
+      "#Shorts"
+    ],
+    "aiLabel": true
+  }
+}
