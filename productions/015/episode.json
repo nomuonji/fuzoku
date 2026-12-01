@@ -2,7 +2,7 @@
   "no": "015",
   "slug": "alias-master",
   "title": "毎回偽名で来る常連客",
-  "status": "queued",
+  "status": "remake_required",
   "production_kind": "external_code_cel",
   "variant": {
     "experiment": "CEL-VOICE-FIRST",
@@ -34,12 +34,17 @@
     ],
     "aiLabel": true
   },
-  "queue": {
+  "withdrawn_queue": {
     "concept": "ちんすけ",
     "video_file_id": "1GWBvGwlsY-q11KrTg48VmiznYx_UNYZg",
     "sidecar_file_id": "1QAiSRB06t3AZL3gDe22OdHcWLhGM4XsL",
     "verified_bytes": 19226655,
     "mode": "existing video-publisher schedule",
     "queued_date_jst": "2026-12-02"
+  },
+  "remake": {
+    "target_seconds": 60,
+    "reason": "10.5秒研究試作を正規版として扱った誤り。本人は約1分の正規版とYouTube直接予約公開を指定。",
+    "date": "2026-12-02"
   }
 }
