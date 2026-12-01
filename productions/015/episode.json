@@ -2,7 +2,7 @@
   "no": "015",
   "slug": "alias-master",
   "title": "毎回偽名で来る常連客",
-  "status": "ready_for_queue",
+  "status": "queued",
   "production_kind": "external_code_cel",
   "variant": {
     "experiment": "CEL-VOICE-FIRST",
@@ -33,5 +33,13 @@
       "#Shorts"
     ],
     "aiLabel": true
+  },
+  "queue": {
+    "concept": "ちんすけ",
+    "video_file_id": "1GWBvGwlsY-q11KrTg48VmiznYx_UNYZg",
+    "sidecar_file_id": "1QAiSRB06t3AZL3gDe22OdHcWLhGM4XsL",
+    "verified_bytes": 19226655,
+    "mode": "existing video-publisher schedule",
+    "queued_date_jst": "2026-12-02"
   }
 }
