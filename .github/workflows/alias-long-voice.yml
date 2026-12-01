@@ -1,0 +1,87 @@
+name: Alias Master full-length voice production
+on:
+  push:
+    branches: [production/alias-master-long-20261202]
+    paths: [.github/workflows/alias-long-voice.yml]
+permissions:
+  contents: read
+jobs:
+  voice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: bash tools/voicevox/start.sh
+      - name: Voice-first timing and raw performances
+        run: |
+          mkdir -p out
+          python - <<'PY'
+          import json,urllib.request as u,urllib.parse as p,wave,io,pathlib,math
+          A='http://127.0.0.1:50021'
+          O=pathlib.Path('out')
+          scripts=json.loads('''{"revision":[["man","初めまして、佐藤です。",0.14],["woman","佐藤は昨日使った。",0.18],["man","じゃ、鈴木。",0.08],["woman","一昨日。",0.24],["man","あの、僕、初めてなんですけど。",0.12],["woman","今月十二回目の初めましてですね。",0.25],["man","顔、見えてないでしょ。",0.12],["woman","その帽子、昨日ここに忘れていったやつ。",0.25],["man","えっ。",0.35],["woman","あと、高橋さんの忘れ物です。",0.18],["man","それ僕のじゃないです。",0.15],["woman","じゃあ捨てますね。",0.17],["man","あっ、それケースに入れて！",0.12],["woman","高橋さんですね。",0.4],["man","名前だけで判断しないでくださいよ。",0.18],["woman","じゃ、今日は何さんにします？",0.24],["man","山田。",0.16],["woman","山田さんは先週、ポイントカード作りました。",0.15],["man","じゃ、山田のポイント使えます？",0.14],["woman","初めてですよね？",0.42],["man","もう全部返してください。",0.18],["woman","佐藤様、鈴木様、高橋様、山田様。",0.28],["man","一人です、一人！",0.22],["woman","じゃあ、お名前を。",0.25],["man","もういい。本名は田中です。",0.3],["woman","初めまして、田中様！",0.8]]}''')
+          speakers=json.load(u.urlopen(A+'/speakers'))
+          def choose(name,styles):
+              for style in styles:
+                  for person in speakers:
+                      if person['name']==name:
+                          for s in person['styles']:
+                              if s['name']==style:return s['id']
+              raise RuntimeError(name)
+          roles={'man':choose('青山龍星',['ノーマル','しっとり']),'woman':choose('春日部つむぎ',['ノーマル'])}
+          report={}
+          sr=48000
+          for key,lines in scripts.items():
+              cursor=0; audio=[]; timing=[]
+              for i,(role,txt,pause) in enumerate(lines):
+                  sid=roles[role]
+                  query=json.load(u.urlopen(u.Request(A+'/audio_query?'+p.urlencode({'speaker':sid,'text':txt}),method='POST')))
+                  # Identical natural speed, no atempo, no truncation; edit around the recorded length.
+                  query.update(speedScale=1.05,pitchScale=0,intonationScale=0.86 if role=='woman' and i!=len(lines)-1 else 1.08,volumeScale=1.0,prePhonemeLength=.03,postPhonemeLength=.04,outputSamplingRate=sr,outputStereo=False)
+                  raw=u.urlopen(u.Request(A+'/synthesis?'+p.urlencode({'speaker':sid}),data=json.dumps(query).encode(),headers={'Content-Type':'application/json'})).read()
+                  with wave.open(io.BytesIO(raw)) as f:
+                      assert f.getframerate()==sr and f.getnchannels()==1 and f.getsampwidth()==2
+                      n=f.getnframes(); samples=f.readframes(n)
+                  assert n>sr*.1
+                  # Frame-align the dialogue starts, preserving actual samples.
+                  start=cursor/sr;end=(cursor+n)/sr
+                  audio.append(samples)
+                  cursor+=n
+                  target=math.ceil((cursor+round(pause*sr))/(sr/30))*(sr//30)
+                  audio.append(bytes((target-cursor)*2));cursor=target
+                  timing.append({'role':role,'text':txt,'start':start,'end':end,'duration':n/sr,'pause':pause,'speedScale':1.05,'atempo':1.0,'kana':query.get('kana')})
+                  (O/f'{key}-{i}.wav').write_bytes(raw)
+              with wave.open(str(O/f'{key}.wav'),'wb') as w:w.setnchannels(1);w.setsampwidth(2);w.setframerate(sr);w.writeframes(b''.join(audio))
+              report[key]={'duration':cursor/sr,'frames':cursor//(sr//30),'lines':timing}
+          report['roles']=roles
+          (O/'report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
+          print('ALIAS_LONG_VOICE_REPORT',json.dumps(report,ensure_ascii=False))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alias-long-voice
+          path: out/
+      - run: pip install -q google-api-python-client google-auth
+      - name: Inspect schedule without exposing credentials
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          GOOGLE_CLIENT_JSON: ${{ secrets.GOOGLE_CLIENT_JSON }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+        run: |
+          python - <<'PY'
+          import sys,io,json
+          sys.path.insert(0,'tools')
+          import drive as gd, youtube as y
+          from googleapiclient.http import MediaIoBaseDownload
+          from google.oauth2.credentials import Credentials
+          from googleapiclient.discovery import build
+          d=gd.drive(); root=gd.child(d,None,gd.CFG['drive_root'],True); co=gd.child(d,root,gd.CFG['concept'],True); fid=gd.child(d,co,'config.json'); buf=io.BytesIO(); dl=MediaIoBaseDownload(buf,d.files().get_media(fileId=fid,supportsAllDrives=True))
+          while not dl.next_chunk()[1]: pass
+          cfg=json.loads(buf.getvalue()); print('POSTING_TIMES',json.dumps(cfg.get('postingTimes'),ensure_ascii=False))
+          cid,sec=y.client_creds(); cred=Credentials(None,refresh_token=y.refresh_token(),token_uri='https://oauth2.googleapis.com/token',client_id=cid,client_secret=sec); yt=build('youtube','v3',credentials=cred,cache_discovery=False)
+          ch=yt.channels().list(part='snippet,contentDetails',mine=True).execute()['items'][0]; print('CHANNEL',ch['id'],ch['snippet']['title']); pl=ch['contentDetails']['relatedPlaylists']['uploads']; ids=[x['contentDetails']['videoId'] for x in yt.playlistItems().list(part='contentDetails',playlistId=pl,maxResults=50).execute().get('items',[])]; vids=yt.videos().list(part='snippet,status',id=','.join(ids)).execute().get('items',[]) if ids else []; print('SCHEDULED',json.dumps([{'id':v['id'],'title':v['snippet']['title'],'publishAt':v['status'].get('publishAt')} for v in vids if v['status'].get('publishAt')],ensure_ascii=False))
+          PY
