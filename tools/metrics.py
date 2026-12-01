@@ -40,8 +40,8 @@ def episode(no):
 
 
 def table(window):
-    rows = ["| 話 | 題 | 尺(秒) | 冒頭カード | 実験 | 窓 | 視聴 | フィード% | 視聴あたり再生(秒) | 同(尺比%) | API平均視聴(秒) | API平均視聴率% | 視聴を続けた% | 登録 |",
-            "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
+    rows = ["| 話 | 題 | 尺(秒) | 冒頭カード | 実験 | 窓 | 視聴 | 継続視聴 | 共有 | フィード% | 視聴あたり再生(秒) | 同(尺比%) | API平均視聴(秒) | API平均視聴率% | 視聴を続けた% | 登録 |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
     for d in sorted(p.name for p in P.iterdir() if p.is_dir() and re.fullmatch(r"\d{3}", p.name)):
         e = episode(d)
         ms = [m for m in load(d) if window in (None, m.get("window"))]
@@ -54,7 +54,7 @@ def table(window):
             feed = round(m["feed"] / v * 100) if m and m.get("feed") is not None and v else None
             f = lambda x: "-" if x is None else x
             rows.append(f"| {d} | {e['title']} | {e['length'] or '-'} | {'あり' if e['card'] else ('なし' if e['card'] is False else '-')} | {e['exp']} | "
-                        f"{f(m.get('window') if m else None)} | {f(v)} | {f(feed)} | {f(avg)} | {f(rel)} | {f(asec)} | {f(apct)} | {f(m.get('stayed') if m else None)} | {f(m.get('subs') if m else None)} |")
+                        f"{f(m.get('window') if m else None)} | {f(v)} | {f(m.get('engaged_views') if m else None)} | {f(m.get('shares') if m else None)} | {f(feed)} | {f(avg)} | {f(rel)} | {f(asec)} | {f(apct)} | {f(m.get('stayed') if m else None)} | {f(m.get('subs') if m else None)} |")
     return "\n".join(rows)
 
 
@@ -65,6 +65,7 @@ def main():
     a.add_argument("no"); a.add_argument("--window", required=True)
     a.add_argument("--views", type=int, required=True)
     a.add_argument("--hours", type=float); a.add_argument("--feed", type=int)
+    a.add_argument("--engaged-views", type=int); a.add_argument("--shares", type=int)
     a.add_argument("--stayed", type=float); a.add_argument("--avgpct", type=float)
     a.add_argument("--subs", type=int); a.add_argument("--note", default="")
     t = sub.add_parser("table")
