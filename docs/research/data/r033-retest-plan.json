@@ -1,0 +1,7 @@
+{
+  "run": "R-033",
+  "phase": "second independent cohort",
+  "rule": "A title-only rule is permitted to override shorter duration only if exactly one title contains an explicit narrative conflict/reversal marker (regex: のに|はずが|と思ったら|つもりが|した結果|された結果|たら.{0,30}(?:だった|された|られた|になった|してきた)). Otherwise choose shorter. No subjective scoring. Do not fit after results.",
+  "cohort": "First available public latest-video table of ぼくわたチャンネル with date, duration, views. Exclude any video over 60 seconds and unknown metrics. Sort newest first; pair adjacent non-overlapping videos within four days; exclude ties in duration or views. All eligible rows in the first returned full table, no cherry picking.",
+  "success": "Same predeclared standard: >=6 eligible pairs, hybrid >=2/3 correct and >=2 more correct than shorter-only. Report number of changed predictions, no success if fewer than two overrides; no generalization to new production."
+}
