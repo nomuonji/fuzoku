@@ -70,11 +70,23 @@ def video_report(svc, vid, published, length=None):
     for name, end in (("api-d2", d0 + datetime.timedelta(days=2)), ("since", datetime.date.today())):
         r = query(svc, vid, d0.isoformat(), end.isoformat(),
                   "views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,subscribersGained")
-        v, mins, avg, pct, subs = (r.get("rows") or [[0, 0, 0, 0, 0]])[0]
+        rows = r.get("rows") or []
+        if not rows or len(rows[0]) != 5 or any(v is None for v in rows[0]):
+            out[name] = None
+            continue
+        v, mins, avg, pct, subs = rows[0]
         row = {"views": int(v), "hours": round(mins / 60, 3), "avg_sec": round(avg, 1), "avgpct": round(pct, 1), "subs": int(subs)}
         try:
             t = query(svc, vid, d0.isoformat(), end.isoformat(), "views", dimensions="insightTrafficSourceType")
             row["feed"] = int(sum(x for k, x in (t.get("rows") or []) if k == "SHORTS"))
+        except Exception:
+            pass
+        try:
+            extra = query(svc, vid, d0.isoformat(), end.isoformat(), "engagedViews,shares").get("rows") or []
+            if extra and len(extra[0]) == 2:
+                for key, value in zip(("engaged_views", "shares"), extra[0]):
+                    if value is not None:
+                        row[key] = int(value)
         except Exception:
             pass
         out[name] = row
@@ -138,12 +150,58 @@ def fetch(svc, no):
            "note": f"Analytics API。{start}〜{end}（太平洋時間の日単位）"}
     if feed is not None:
         rec["feed"] = int(feed)
+    # A separate request preserves the baseline report if newer metrics are unavailable.
+    # Google Analytics defines engagedViews separately from starts/replays (views).
+    try:
+        extra = query(svc, vid, start, end, "engagedViews,shares").get("rows") or []
+        if extra and len(extra[0]) == 2:
+            for key, value in zip(("engaged_views", "shares"), extra[0]):
+                if value is not None:
+                    rec[key] = int(value)
+    except Exception as e:
+        print(f"視聴継続・共有は未取得（{e}）")
     f = P / no / "metrics.json"
     data = json.loads(f.read_text()) if f.exists() else []
+    # Missing optional fields must not erase a previously observed value.
+    previous = next((m for m in data if m.get("window") == WINDOW), {})
+    for key in ("engaged_views", "shares"):
+        if key not in rec and previous.get(key) is not None:
+            rec[key] = previous[key]
     data = [m for m in data if m.get("window") != WINDOW] + [rec]  # 同じ窓は上書き（再取得で値が確定していくため）
     f.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n")
     print(f"#{no}: {rec}")
     return True
+
+
+def enrich_existing(svc, no):
+    """Fill only missing fields on an existing api-d2 record; preserve the original snapshot."""
+    f = P / no / "metrics.json"
+    if not f.exists():
+        return False
+    data = json.loads(f.read_text())
+    rec = next((m for m in data if m.get("window") == WINDOW), None)
+    if rec is None or all(rec.get(k) is not None for k in ("engaged_views", "shares")):
+        return False
+    meta = episode(no)
+    d0 = datetime.date.fromisoformat(meta["published"])
+    try:
+        rows = query(svc, meta["youtube_id"], d0.isoformat(),
+                     (d0 + datetime.timedelta(days=2)).isoformat(),
+                     "engagedViews,shares").get("rows") or []
+    except Exception as e:
+        print(f"#{no}: 追加指標未取得（{e}）")
+        return False
+    if not rows or len(rows[0]) != 2:
+        return False
+    changed = False
+    for key, value in zip(("engaged_views", "shares"), rows[0]):
+        if value is not None and rec.get(key) is None:
+            rec[key] = int(value)
+            changed = True
+    if changed:
+        rec["engagement_recorded"] = datetime.date.today().isoformat()
+        f.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n")
+    return changed
 
 
 def main():
@@ -186,6 +244,7 @@ def main():
                 continue
             f = P / d / "metrics.json"
             if f.exists() and any(x.get("window") == WINDOW for x in json.loads(f.read_text())):
+                enrich_existing(svc, d)
                 continue
             fetch(svc, d)
     else:

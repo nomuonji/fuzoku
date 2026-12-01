@@ -107,6 +107,25 @@ Analytics API は通った（認証OK、`check`・`auto`・`retention` が動い
 3. `python tools/metrics.py table --window 48h --write`（この表を更新）→ commit
 - 窓は48hにそろえる。Studio の数字を貼って Claude に頼んでもよい
 
+## R-034: 再生開始と視聴継続の分離（2026-12-02 JST）
+
+公式定義: https://developers.google.com/youtube/analytics/revision_history （2025-03-31以降のShorts viewsは再生開始・リプレイを含む）および https://developers.google.com/youtube/analytics/metrics （engagedViewsは最初の数秒を超えて視聴した回数、sharesは共有数）。平均視聴秒・率の母数はStudioの説明に従い、総再生時間÷viewsと同一扱いしない。engagedViews/viewsは参考比率であり、フィードでのStayed to watchとは別物。表示数がないため露出・スワイプ率は不明。
+
+実APIの読み取り専用検証 [run 46701913355](https://github.com/nomuonji/fuzoku/actions/runs/46701913355) 成功。回帰テスト10件合格。以下は同じapi-d2窓の追加実測で、旧値の記録日は保持し、追加取得日をengagement_recordedに保存。
+
+| 話 | 再生開始 | 視聴継続 | 共有 | 継続/開始（参考） |
+|---|---:|---:|---:|---:|
+| 002 | 263 | 45 | 0 | 17.1% |
+| 003 | 816 | 401 | 0 | 49.1% |
+| 005 | 192 | 99 | 0 | 51.6% |
+| 008 | 590 | 151 | 0 | 25.6% |
+| 009 | 594 | 178 | 0 | 30.0% |
+| 010 | 83 | 25 | 0 | 30.1% |
+| 011 | 40 | 9 | 0 | 22.5% |
+| 013 | 223 | 74 | 0 | 33.2% |
+
+#003 は平均視聴率24.9%でも継続401回、#002は平均視聴率44.8%でも継続45回。入口と視聴後の長さを別々に改善する必要がある。8本の共有数は全て0（取得結果）。題材・露出・公開日の違いを統制していない。#014はまだapi-d2の観測期間が終了していないので比較対象にしない。旧作の欠測は0に補完せず、同じ窓の追加取得のみ。定期スケジュール、投稿処理は不変。
+
 ## 全話の比較表（`tools/metrics.py table --write` が自動更新）
 
 <!-- metrics-table:begin -->
