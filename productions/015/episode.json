@@ -2,12 +2,13 @@
   "no": "015",
   "slug": "alias-master",
   "title": "毎回偽名で来る常連客",
-  "status": "remake_required",
+  "status": "scheduled",
   "production_kind": "external_code_cel",
   "variant": {
     "experiment": "CEL-VOICE-FIRST",
     "opening": "direct",
-    "target_seconds": "10.5"
+    "target_seconds": 60,
+    "actual_seconds": 54.6
   },
   "user_approval": {
     "date": "2026-12-02",
@@ -16,17 +17,18 @@
   },
   "source": {
     "research": "R-034",
-    "library_master": "libfile_c2ccae09897c8191a3ebec6d9a99c381",
-    "source_archive": "libfile_30fe6daf61dc8191ae3cd449facd2813",
-    "voice_run": "https://github.com/nomuonji/fuzoku/actions/runs/46702645801",
-    "video_stream_sha256": "705ef9928c70356b935c405777eb89b0074787593efcac42559cd9a30d8b0372",
-    "production_sha256": "7d6949bf6983061c0f01713da87b74fbe59b2563f6a3cb13bfaf04c05d701074",
-    "integrated_lufs": -15.17,
-    "true_peak_dbtp": -1.62
+    "library_master": "libfile_bf1ae86ccf2c8191affe066246dd4ec6",
+    "source_archive": "libfile_e9b1415270188191895b0f97edcd7594",
+    "contact_sheet": "libfile_93b2192f6e548191b9100a7b2322bebc",
+    "voice_run": "https://github.com/nomuonji/fuzoku/actions/runs/46707169366",
+    "production_sha256": "9b2954bf293d5f854595de4a5bf8b9bb602248c913cb29bdf750edca8b3ab547",
+    "integrated_lufs": -16,
+    "true_peak_dbtp": -1.4,
+    "bytes": 79894480
   },
   "youtube": {
     "title": "毎回偽名で来る常連客",
-    "description": "毎回違う名前で現れる常連客と、全部覚えている受付。\n架空のアニメコントです。\n音声：VOICEVOX:青山龍星、VOICEVOX:春日部つむぎ",
+    "description": "毎回違う名前で現れる常連客と、全部覚えている受付。\n架空のアニメコントです。\n風俗マスター #015\n音声：VOICEVOX:青山龍星、VOICEVOX:春日部つむぎ",
     "hashtags": [
       "#コント",
       "#アニメ",
@@ -40,11 +42,35 @@
     "sidecar_file_id": "1QAiSRB06t3AZL3gDe22OdHcWLhGM4XsL",
     "verified_bytes": 19226655,
     "mode": "existing video-publisher schedule",
-    "queued_date_jst": "2026-12-02"
+    "queued_date_jst": "2026-12-02",
+    "trashed": true
   },
   "remake": {
     "target_seconds": 60,
     "reason": "10.5秒研究試作を正規版として扱った誤り。本人は約1分の正規版とYouTube直接予約公開を指定。",
-    "date": "2026-12-02"
+    "date": "2026-12-02",
+    "completed": true,
+    "actual_seconds": 54.6
+  },
+  "withdrawn_10_second_source": {
+    "research": "R-034",
+    "library_master": "libfile_c2ccae09897c8191a3ebec6d9a99c381",
+    "source_archive": "libfile_30fe6daf61dc8191ae3cd449facd2813",
+    "voice_run": "https://github.com/nomuonji/fuzoku/actions/runs/46702645801",
+    "video_stream_sha256": "705ef9928c70356b935c405777eb89b0074787593efcac42559cd9a30d8b0372",
+    "production_sha256": "7d6949bf6983061c0f01713da87b74fbe59b2563f6a3cb13bfaf04c05d701074",
+    "integrated_lufs": -15.17,
+    "true_peak_dbtp": -1.62
+  },
+  "youtube_id": "jYCmz47HhJE",
+  "scheduled_at": "2026-12-01T22:00:00Z",
+  "schedule": {
+    "mode": "youtube_native",
+    "publish_at_jst": "2026-12-02T07:00:00+09:00",
+    "privacyStatus": "private",
+    "uploadStatus": "uploaded",
+    "processingStatus": "processing",
+    "verified_run": "https://github.com/nomuonji/fuzoku/actions/runs/46708111601",
+    "verified_at": "2026-12-01T17:52:35.9272866Z"
   }
 }
