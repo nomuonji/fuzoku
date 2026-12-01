@@ -1,0 +1,21 @@
+{
+  "no": "014",
+  "slug": "training-master-comedy",
+  "title": "客なのに新人研修を任された男",
+  "status": "published",
+  "youtube_id": "_WOadQTfG0k",
+  "published": "2026-12-01",
+  "production_kind": "external_code_cel",
+  "variant": {
+    "experiment": "CEL-BASE",
+    "opening": "direct",
+    "target_seconds": "52"
+  },
+  "source": {
+    "run": "https://github.com/nomuonji/fuzoku/actions/runs/46685426886",
+    "artifact_id": 15509400459,
+    "publication_receipt_artifact_id": 15507748526,
+    "verified_video_stream_sha256": "65ac0aa5ed4878abbb7cfef7e1faba735ba1795f22b247f96111410645c73239"
+  },
+  "notes": "既に公開済みの外部コード描画動画を既存 Analytics 対象へ登録。投稿依頼・旧制作コードの複製は行わない。公開日時はUTC 2026-12-01、JST 2026-12-02。CEL-BASEは観測用の新系統初回で、E1と因果比較しない。"
+}
