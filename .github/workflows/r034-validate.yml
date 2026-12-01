@@ -1,0 +1,44 @@
+name: R034 measurement validation
+on:
+  push:
+    branches: [research/engagement-metrics-r034]
+    paths: [.github/workflows/r034-validate.yml]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Regression
+        run: |
+          python tools/test_analytics.py -v
+          python -m py_compile tools/analytics.py tools/metrics.py
+          python tools/metrics.py table --window api-d2 > /tmp/table
+          python -c "s=open('/tmp/table').read().splitlines(); assert len({x.count('|') for x in s}) == 1, s"
+      - run: pip install -q google-api-python-client google-auth
+      - name: Read-only live metric validation
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_CLIENT_JSON: ${{ secrets.GOOGLE_CLIENT_JSON }}
+        run: |
+          python - <<'PY'
+          import sys,json
+          sys.path.insert(0,'tools')
+          import analytics as a
+          svc=a.service()
+          for no in ['002','003','005','008','009','010','011','013']:
+              a.enrich_existing(svc,no)
+          for no in ['002','003','005','008','009','010','011','013']:
+              p=a.P/no/'metrics.json'
+              if p.exists():
+                  for row in json.loads(p.read_text()):
+                      if row.get('window')==a.WINDOW:
+                          print('R034_OBS',json.dumps({'episode':no,**row},ensure_ascii=False))
+          PY
